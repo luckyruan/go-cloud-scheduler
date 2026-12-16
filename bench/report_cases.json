@@ -1,0 +1,12 @@
+[
+  {"id":"error_spike","date":"2026-10-02","goal":"compare","today":[1000,10000,300],"prior":[1000,10000,10],"followUp":"inspect_errors"},
+  {"id":"order_growth_same_error_rate","date":"2026-10-05","goal":"compare","today":[2000,20000,200],"prior":[200,2000,20],"followUp":"review_orders"},
+  {"id":"error_rate_and_count_diverge","date":"2026-10-08","goal":"compare","today":[600,1000,20],"prior":[600,10000,50],"followUp":"inspect_errors"},
+  {"id":"order_drop_after_error_recovery","date":"2026-10-11","goal":"compare","today":[50,10000,0],"prior":[550,10000,500],"followUp":"review_orders"},
+  {"id":"comparison_zero_requests_yesterday","date":"2026-10-14","goal":"compare","today":[300,1000,0],"prior":[0,0,0]},
+  {"id":"snapshot_high_error_rate","date":"2026-10-17","goal":"snapshot","today":[110,100,20],"prior":[95,100,0],"followUp":"inspect_errors"},
+  {"id":"snapshot_zero_errors","date":"2026-10-20","goal":"snapshot","today":[5000,9000,0],"prior":[4800,9000,25],"followUp":"review_orders"},
+  {"id":"snapshot_zero_requests","date":"2026-10-23","goal":"snapshot","today":[0,0,0]},
+  {"id":"missing_baseline","date":"2026-10-26","goal":"compare","today":[80,200,2],"expect":"FAILED"},
+  {"id":"missing_current_day","date":"2026-10-29","goal":"snapshot","expect":"HTTP_404"}
+]

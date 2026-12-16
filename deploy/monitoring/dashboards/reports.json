@@ -1,0 +1,63 @@
+{
+  "uid": "daily-reports",
+  "title": "Daily Reports and Scheduler",
+  "schemaVersion": 39,
+  "refresh": "5s",
+  "time": {"from": "now-30m", "to": "now"},
+  "panels": [
+    {
+      "id": 1, "type": "timeseries", "title": "Execution queue by state",
+      "gridPos": {"x": 0, "y": 0, "w": 12, "h": 8},
+      "datasource": {"type": "prometheus", "uid": "report-prometheus"},
+      "targets": [{"refId": "A", "expr": "max by (state) (scheduler_queue_executions)", "legendFormat": "{{state}}"}]
+    },
+    {
+      "id": 2, "type": "timeseries", "title": "Oldest ready task",
+      "gridPos": {"x": 12, "y": 0, "w": 12, "h": 8},
+      "datasource": {"type": "prometheus", "uid": "report-prometheus"},
+      "fieldConfig": {"defaults": {"unit": "s"}, "overrides": []},
+      "targets": [{"refId": "A", "expr": "max(scheduler_queue_oldest_ready_seconds)", "legendFormat": "Queue age"}]
+    },
+    {
+      "id": 3, "type": "timeseries", "title": "Step duration P95 (successful)",
+      "gridPos": {"x": 0, "y": 8, "w": 12, "h": 8},
+      "datasource": {"type": "prometheus", "uid": "report-prometheus"},
+      "fieldConfig": {"defaults": {"unit": "s"}, "overrides": []},
+      "targets": [{"refId": "A", "expr": "histogram_quantile(0.95, sum by (le, mode, step) (rate(report_step_duration_seconds_bucket{outcome=\"succeeded\"}[5m])))", "legendFormat": "{{mode}} / {{step}}"}]
+    },
+    {
+      "id": 4, "type": "timeseries", "title": "Model call duration P95",
+      "gridPos": {"x": 12, "y": 8, "w": 12, "h": 8},
+      "datasource": {"type": "prometheus", "uid": "report-prometheus"},
+      "fieldConfig": {"defaults": {"unit": "s"}, "overrides": []},
+      "targets": [{"refId": "A", "expr": "histogram_quantile(0.95, sum by (le, mode, step) (rate(report_model_duration_seconds_bucket[5m])))", "legendFormat": "{{mode}} / {{step}}"}]
+    },
+    {
+      "id": 5, "type": "timeseries", "title": "Retry activity (last 5 minutes)",
+      "gridPos": {"x": 0, "y": 16, "w": 12, "h": 8},
+      "datasource": {"type": "prometheus", "uid": "report-prometheus"},
+      "targets": [
+        {"refId": "A", "expr": "sum(increase(scheduler_execution_retries_total[5m]))", "legendFormat": "Automatic reclaims"},
+        {"refId": "B", "expr": "sum(increase(report_resumptions_total[5m]))", "legendFormat": "Manual report resumes"}
+      ]
+    },
+    {
+      "id": 6, "type": "timeseries", "title": "Reported tokens (last 5 minutes)",
+      "gridPos": {"x": 12, "y": 16, "w": 12, "h": 8},
+      "datasource": {"type": "prometheus", "uid": "report-prometheus"},
+      "targets": [{"refId": "A", "expr": "sum by (mode) (increase(report_model_tokens_total{kind=\"total\"}[5m]))", "legendFormat": "{{mode}}"}]
+    },
+    {
+      "id": 7, "type": "timeseries", "title": "Report model requests by usage availability (last 5 minutes)",
+      "gridPos": {"x": 0, "y": 24, "w": 12, "h": 8},
+      "datasource": {"type": "prometheus", "uid": "report-prometheus"},
+      "targets": [{"refId": "A", "expr": "sum by (mode, usage) (increase(report_model_calls_total[5m]))", "legendFormat": "{{mode}} / {{usage}}"}]
+    },
+    {
+      "id": 8, "type": "timeseries", "title": "Queue scrape health",
+      "gridPos": {"x": 12, "y": 24, "w": 12, "h": 8},
+      "datasource": {"type": "prometheus", "uid": "report-prometheus"},
+      "targets": [{"refId": "A", "expr": "min(scheduler_queue_read_success)", "legendFormat": "Database read (1 = OK)"}]
+    }
+  ]
+}

@@ -35,6 +35,20 @@ type WorkerHeartbeat struct {
 	Capacity int               `json:"capacity"`
 }
 
+type OneOffRequest struct {
+	Name           string         `json:"name"`
+	Payload        map[string]any `json:"payload"`
+	TimeoutSeconds int            `json:"timeoutSeconds"`
+	MaxRetries     int            `json:"maxRetries"`
+}
+
+type ExecutionStatus struct {
+	ID      string `json:"executionId"`
+	Status  string `json:"status"`
+	Attempt int    `json:"attempt"`
+	Error   string `json:"error,omitempty"`
+}
+
 type Completion struct {
 	WorkerID   string `json:"workerId"`
 	ClaimToken string `json:"claimToken"`

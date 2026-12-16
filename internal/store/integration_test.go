@@ -73,6 +73,13 @@ func TestPostgresRetryBudgetAndOldClaimRejection(t *testing.T) {
 	if _, err := pool.Exec(ctx, string(tokenSQL)); err != nil {
 		t.Fatal(err)
 	}
+	indexSQL, err := os.ReadFile("../../migrations/003_claim_indexes.sql")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pool.Exec(ctx, string(indexSQL)); err != nil {
+		t.Fatal(err)
+	}
 	store := &Postgres{Pool: pool}
 	task := domain.Task{Name: "bounded", CronExpression: "@hourly", MaxRetries: 1, Enabled: false}
 	if err := service.PrepareTask(&task, time.Now()); err != nil {
@@ -123,5 +130,33 @@ func TestPostgresRetryBudgetAndOldClaimRejection(t *testing.T) {
 	var finalStatus string
 	if err := pool.QueryRow(ctx, "SELECT status FROM executions WHERE id=$1", id).Scan(&finalStatus); err != nil || finalStatus != "FAILED" {
 		t.Fatalf("final lease status=%s err=%v", finalStatus, err)
+	}
+
+	older, err := store.Trigger(ctx, task.ID, time.Now().Add(-time.Minute))
+	if err != nil {
+		t.Fatal(err)
+	}
+	staleBefore := time.Now().Add(-30 * time.Second)
+	owner, err := store.Claim(ctx, "first-owner", staleBefore)
+	if err != nil || owner == nil || owner.ID != older {
+		t.Fatalf("initial owner=%+v err=%v", owner, err)
+	}
+	if _, err := pool.Exec(ctx, "UPDATE executions SET heartbeat_at=$2 WHERE id=$1", older, staleBefore.Add(-time.Second)); err != nil {
+		t.Fatal(err)
+	}
+	newer, err := store.Trigger(ctx, task.ID, time.Now().Add(-time.Second))
+	if err != nil {
+		t.Fatal(err)
+	}
+	batch, err := store.ClaimBatch(ctx, "new-owner", staleBefore, 2)
+	if err != nil || len(batch) != 2 {
+		t.Fatalf("expected two claimed executions, batch=%+v err=%v", batch, err)
+	}
+	recovered, pending := batch[0], batch[1]
+	if recovered.ID != older || recovered.Attempt != 2 || recovered.ClaimToken == owner.ClaimToken {
+		t.Fatalf("oldest eligible execution should be recovered first: %+v", recovered)
+	}
+	if pending.ID != newer || pending.Attempt != 1 || pending.ClaimToken == recovered.ClaimToken {
+		t.Fatalf("pending execution should have its own claim token: %+v", pending)
 	}
 }

@@ -14,6 +14,8 @@ import (
 
 type Postgres struct{ Pool *pgxpool.Pool }
 
+const MaxClaimBatch = 32
+
 func Open(ctx context.Context, url string) (*Postgres, error) {
 	pool, err := pgxpool.New(ctx, url)
 	if err != nil {
@@ -36,7 +38,7 @@ func (p *Postgres) CreateTask(ctx context.Context, task *domain.Task) error {
 }
 
 func (p *Postgres) ListTasks(ctx context.Context) ([]domain.Task, error) {
-	rows, err := p.Pool.Query(ctx, `SELECT id,name,cron_expression,payload,timeout_seconds,max_retries,enabled,next_run_at,created_at FROM tasks ORDER BY created_at DESC LIMIT 200`)
+	rows, err := p.Pool.Query(ctx, `SELECT id,name,cron_expression,payload,timeout_seconds,max_retries,enabled,next_run_at,created_at FROM tasks WHERE cron_expression<>'' ORDER BY created_at DESC LIMIT 200`)
 	if err != nil {
 		return nil, err
 	}
@@ -56,7 +58,7 @@ func (p *Postgres) ListTasks(ctx context.Context) ([]domain.Task, error) {
 
 func (p *Postgres) Trigger(ctx context.Context, taskID string, when time.Time) (string, error) {
 	var id string
-	err := p.Pool.QueryRow(ctx, `INSERT INTO executions(task_id,scheduled_at) SELECT id,$2 FROM tasks WHERE id=$1 RETURNING id`, taskID, when).Scan(&id)
+	err := p.Pool.QueryRow(ctx, `INSERT INTO executions(task_id,scheduled_at) SELECT id,$2 FROM tasks WHERE id=$1 AND cron_expression<>'' RETURNING id`, taskID, when).Scan(&id)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return "", errors.New("task not found")
 	}
@@ -116,6 +118,17 @@ func (p *Postgres) Heartbeat(ctx context.Context, beat domain.WorkerHeartbeat) e
 }
 
 func (p *Postgres) Claim(ctx context.Context, workerID string, staleBefore time.Time) (*domain.Execution, error) {
+	executions, err := p.ClaimBatch(ctx, workerID, staleBefore, 1)
+	if err != nil || len(executions) == 0 {
+		return nil, err
+	}
+	return &executions[0], nil
+}
+
+func (p *Postgres) ClaimBatch(ctx context.Context, workerID string, staleBefore time.Time, limit int) ([]domain.Execution, error) {
+	if limit < 1 || limit > MaxClaimBatch {
+		return nil, errors.New("invalid claim batch size")
+	}
 	tx, err := p.Pool.Begin(ctx)
 	if err != nil {
 		return nil, err
@@ -127,31 +140,53 @@ func (p *Postgres) Claim(ctx context.Context, workerID string, staleBefore time.
 		AND e.attempt>=t.max_retries+1`, staleBefore); err != nil {
 		return nil, err
 	}
-	var e domain.Execution
-	var payload []byte
-	err = tx.QueryRow(ctx, `WITH candidate AS (
-		SELECT e.id FROM executions e JOIN tasks t ON t.id=e.task_id
-		WHERE e.attempt<t.max_retries+1 AND ((e.status='PENDING' AND e.scheduled_at<=now()) OR (e.status='RUNNING' AND e.heartbeat_at<$2))
-		ORDER BY e.scheduled_at,e.id FOR UPDATE OF e SKIP LOCKED LIMIT 1)
-		UPDATE executions e SET status='RUNNING',worker_id=$1,started_at=now(),heartbeat_at=now(),attempt=attempt+1,claim_token=gen_random_uuid(),finished_at=NULL
+	// Limit each branch before merging; combining their predicates with OR can
+	// force PostgreSQL to read and sort the entire ready queue for every claim.
+	rows, err := tx.Query(ctx, `WITH pending AS MATERIALIZED (
+		SELECT e.id,e.scheduled_at FROM executions e JOIN tasks t ON t.id=e.task_id
+		WHERE e.status='PENDING' AND e.scheduled_at<=now() AND e.attempt<t.max_retries+1
+		ORDER BY e.scheduled_at,e.id FOR UPDATE OF e SKIP LOCKED LIMIT $3
+	), expired AS MATERIALIZED (
+		SELECT e.id,e.scheduled_at FROM executions e JOIN tasks t ON t.id=e.task_id
+		WHERE e.status='RUNNING' AND e.heartbeat_at<$2 AND e.attempt<t.max_retries+1
+		ORDER BY e.scheduled_at,e.id FOR UPDATE OF e SKIP LOCKED LIMIT $3
+	), candidate AS (
+		SELECT id FROM (
+			SELECT id,scheduled_at FROM pending
+			UNION ALL
+			SELECT id,scheduled_at FROM expired
+		) ready ORDER BY scheduled_at,id LIMIT $3
+	), claimed AS (
+		UPDATE executions e SET status='RUNNING',worker_id=$1,started_at=now(),heartbeat_at=now(),attempt=attempt+1,
+			claim_token=gen_random_uuid(),finished_at=NULL
 		FROM candidate c,tasks t WHERE e.id=c.id AND t.id=e.task_id
-		RETURNING e.id,e.task_id,t.name,t.payload,e.attempt,t.max_retries,t.timeout_seconds,e.status,e.worker_id,e.claim_token::text,e.scheduled_at,e.started_at`, workerID, staleBefore).
-		Scan(&e.ID, &e.TaskID, &e.TaskName, &payload, &e.Attempt, &e.MaxRetries, &e.TimeoutSecs, &e.Status, &e.WorkerID, &e.ClaimToken, &e.ScheduledAt, &e.StartedAt)
-	if errors.Is(err, pgx.ErrNoRows) {
-		// Persist exhausted-lease cleanup even when no new candidate is available.
-		if err := tx.Commit(ctx); err != nil {
-			return nil, err
-		}
-		return nil, nil
-	}
+		RETURNING e.id,e.task_id,t.name,t.payload,e.attempt,t.max_retries,t.timeout_seconds,e.status,
+			e.worker_id,e.claim_token::text,e.scheduled_at,e.started_at
+	) SELECT * FROM claimed ORDER BY scheduled_at,id`, workerID, staleBefore, limit)
 	if err != nil {
 		return nil, err
 	}
-	_ = json.Unmarshal(payload, &e.Payload)
+	defer rows.Close()
+	executions := make([]domain.Execution, 0, limit)
+	for rows.Next() {
+		var e domain.Execution
+		var payload []byte
+		if err := rows.Scan(&e.ID, &e.TaskID, &e.TaskName, &payload, &e.Attempt, &e.MaxRetries, &e.TimeoutSecs,
+			&e.Status, &e.WorkerID, &e.ClaimToken, &e.ScheduledAt, &e.StartedAt); err != nil {
+			return nil, err
+		}
+		// The worker reports an invalid payload as a task failure, allowing other rows to proceed.
+		_ = json.Unmarshal(payload, &e.Payload)
+		executions = append(executions, e)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	// Persist exhausted-lease cleanup even when no new candidate is available.
 	if err = tx.Commit(ctx); err != nil {
 		return nil, err
 	}
-	return &e, nil
+	return executions, nil
 }
 
 func (p *Postgres) Complete(ctx context.Context, executionID string, completion domain.Completion) error {

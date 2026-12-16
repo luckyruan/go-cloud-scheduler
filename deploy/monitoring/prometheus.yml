@@ -1,0 +1,13 @@
+global:
+  scrape_interval: 5s
+  scrape_timeout: 3s
+scrape_configs:
+  - job_name: scheduler
+    static_configs:
+      - targets: ["app:8090"]
+  - job_name: reports
+    static_configs:
+      - targets: ["reports:8092"]
+  - job_name: gateway
+    static_configs:
+      - targets: ["gateway:8091"]

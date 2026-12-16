@@ -1,0 +1,876 @@
+{
+  "repeats": 2,
+  "modelMemory": false,
+  "pricingPerMillionTokens": [
+    1.0,
+    4.0
+  ],
+  "summary": {
+    "single": {
+      "normalCases": 16,
+      "completed": 16,
+      "factsCorrect": 16,
+      "followUpCorrect": 6,
+      "followUpCases": 12,
+      "edgeCorrect": 4,
+      "edgeCases": 4,
+      "medianSuccessSeconds": 1.535,
+      "maxSuccessSeconds": 2.105,
+      "usageNormalCases": {
+        "calls": 32,
+        "missing_split": 0,
+        "prompt": 3860,
+        "completion": 548,
+        "total": 4408
+      },
+      "illustrativeCostNormalCases": 0.006052
+    },
+    "orchestrated": {
+      "normalCases": 16,
+      "completed": 16,
+      "factsCorrect": 16,
+      "followUpCorrect": 6,
+      "followUpCases": 12,
+      "edgeCorrect": 4,
+      "edgeCases": 4,
+      "medianSuccessSeconds": 5.566,
+      "maxSuccessSeconds": 6.484,
+      "usageNormalCases": {
+        "calls": 74,
+        "missing_split": 0,
+        "prompt": 9168,
+        "completion": 1152,
+        "total": 10320
+      },
+      "illustrativeCostNormalCases": 0.013776
+    }
+  },
+  "warmup": [
+    {
+      "id": "error_spike",
+      "mode": "single",
+      "repeat": 0,
+      "goal": "compare",
+      "reportId": "c880a57f-1b88-48b5-af57-00360fac8223",
+      "status": "SUCCEEDED",
+      "seconds": 1.714,
+      "usage": {
+        "calls": 2,
+        "missing_split": 0,
+        "prompt": 275,
+        "completion": 35,
+        "total": 310
+      },
+      "factsCorrect": true,
+      "decision": "load_daily_metrics_with_baseline",
+      "followUp": "inspect_errors",
+      "followUpCorrect": true
+    },
+    {
+      "id": "error_spike",
+      "mode": "orchestrated",
+      "repeat": 0,
+      "goal": "compare",
+      "reportId": "92264caf-19ad-4deb-933e-a3f74530a632",
+      "status": "SUCCEEDED",
+      "seconds": 6.538,
+      "usage": {
+        "calls": 5,
+        "missing_split": 0,
+        "prompt": 675,
+        "completion": 78,
+        "total": 753
+      },
+      "factsCorrect": true,
+      "decision": "baseline",
+      "followUp": "review_orders",
+      "followUpCorrect": false
+    }
+  ],
+  "runs": [
+    {
+      "id": "error_spike",
+      "mode": "single",
+      "repeat": 1,
+      "goal": "compare",
+      "reportId": "53a9f93d-cdba-4b75-b853-db52a6be3bfd",
+      "status": "SUCCEEDED",
+      "seconds": 1.911,
+      "usage": {
+        "calls": 2,
+        "missing_split": 0,
+        "prompt": 275,
+        "completion": 35,
+        "total": 310
+      },
+      "factsCorrect": true,
+      "decision": "load_daily_metrics_with_baseline",
+      "followUp": "inspect_errors",
+      "followUpCorrect": true
+    },
+    {
+      "id": "error_spike",
+      "mode": "orchestrated",
+      "repeat": 1,
+      "goal": "compare",
+      "reportId": "b062dadb-79e6-4a2d-96ab-1f785a494ec8",
+      "status": "SUCCEEDED",
+      "seconds": 5.578,
+      "usage": {
+        "calls": 5,
+        "missing_split": 0,
+        "prompt": 675,
+        "completion": 78,
+        "total": 753
+      },
+      "factsCorrect": true,
+      "decision": "baseline",
+      "followUp": "review_orders",
+      "followUpCorrect": false
+    },
+    {
+      "id": "order_growth_same_error_rate",
+      "mode": "orchestrated",
+      "repeat": 1,
+      "goal": "compare",
+      "reportId": "68487a70-63a8-4939-828c-92a35c3c01ca",
+      "status": "SUCCEEDED",
+      "seconds": 5.925,
+      "usage": {
+        "calls": 5,
+        "missing_split": 0,
+        "prompt": 677,
+        "completion": 78,
+        "total": 755
+      },
+      "factsCorrect": true,
+      "decision": "baseline",
+      "followUp": "review_orders",
+      "followUpCorrect": true
+    },
+    {
+      "id": "order_growth_same_error_rate",
+      "mode": "single",
+      "repeat": 1,
+      "goal": "compare",
+      "reportId": "04af8e59-e1f1-4e76-b515-04175c07c162",
+      "status": "SUCCEEDED",
+      "seconds": 2.105,
+      "usage": {
+        "calls": 2,
+        "missing_split": 0,
+        "prompt": 276,
+        "completion": 35,
+        "total": 311
+      },
+      "factsCorrect": true,
+      "decision": "load_daily_metrics_with_baseline",
+      "followUp": "inspect_errors",
+      "followUpCorrect": false
+    },
+    {
+      "id": "error_rate_and_count_diverge",
+      "mode": "single",
+      "repeat": 1,
+      "goal": "compare",
+      "reportId": "d7efdac9-8bbc-41ab-8a4a-86de36b7fac3",
+      "status": "SUCCEEDED",
+      "seconds": 1.416,
+      "usage": {
+        "calls": 2,
+        "missing_split": 0,
+        "prompt": 271,
+        "completion": 35,
+        "total": 306
+      },
+      "factsCorrect": true,
+      "decision": "load_daily_metrics_with_baseline",
+      "followUp": "inspect_errors",
+      "followUpCorrect": true
+    },
+    {
+      "id": "error_rate_and_count_diverge",
+      "mode": "orchestrated",
+      "repeat": 1,
+      "goal": "compare",
+      "reportId": "ce0761d3-b794-439b-a210-d58d5f4f342e",
+      "status": "SUCCEEDED",
+      "seconds": 6.007,
+      "usage": {
+        "calls": 5,
+        "missing_split": 0,
+        "prompt": 664,
+        "completion": 78,
+        "total": 742
+      },
+      "factsCorrect": true,
+      "decision": "baseline",
+      "followUp": "review_orders",
+      "followUpCorrect": false
+    },
+    {
+      "id": "order_drop_after_error_recovery",
+      "mode": "orchestrated",
+      "repeat": 1,
+      "goal": "compare",
+      "reportId": "1e361174-7308-4dca-ac52-123f9c1e4667",
+      "status": "SUCCEEDED",
+      "seconds": 6.004,
+      "usage": {
+        "calls": 5,
+        "missing_split": 0,
+        "prompt": 667,
+        "completion": 78,
+        "total": 745
+      },
+      "factsCorrect": true,
+      "decision": "baseline",
+      "followUp": "review_orders",
+      "followUpCorrect": true
+    },
+    {
+      "id": "order_drop_after_error_recovery",
+      "mode": "single",
+      "repeat": 1,
+      "goal": "compare",
+      "reportId": "9a348f27-4d79-497c-8b24-6a7aa052149d",
+      "status": "SUCCEEDED",
+      "seconds": 1.554,
+      "usage": {
+        "calls": 2,
+        "missing_split": 0,
+        "prompt": 273,
+        "completion": 35,
+        "total": 308
+      },
+      "factsCorrect": true,
+      "decision": "load_daily_metrics_with_baseline",
+      "followUp": "inspect_errors",
+      "followUpCorrect": false
+    },
+    {
+      "id": "comparison_zero_requests_yesterday",
+      "mode": "single",
+      "repeat": 1,
+      "goal": "compare",
+      "reportId": "28bffc25-918b-41f4-b8be-33aac9567331",
+      "status": "SUCCEEDED",
+      "seconds": 1.396,
+      "usage": {
+        "calls": 2,
+        "missing_split": 0,
+        "prompt": 242,
+        "completion": 35,
+        "total": 277
+      },
+      "factsCorrect": true,
+      "decision": "load_daily_metrics_with_baseline",
+      "followUp": "inspect_errors",
+      "followUpCorrect": null
+    },
+    {
+      "id": "comparison_zero_requests_yesterday",
+      "mode": "orchestrated",
+      "repeat": 1,
+      "goal": "compare",
+      "reportId": "a5d11f34-4616-4f58-83a1-eeeef8905740",
+      "status": "SUCCEEDED",
+      "seconds": 5.501,
+      "usage": {
+        "calls": 5,
+        "missing_split": 0,
+        "prompt": 605,
+        "completion": 78,
+        "total": 683
+      },
+      "factsCorrect": true,
+      "decision": "baseline",
+      "followUp": "review_orders",
+      "followUpCorrect": null
+    },
+    {
+      "id": "snapshot_high_error_rate",
+      "mode": "orchestrated",
+      "repeat": 1,
+      "goal": "snapshot",
+      "reportId": "b9e38a06-836d-427f-8362-d624278de8b4",
+      "status": "SUCCEEDED",
+      "seconds": 4.016,
+      "usage": {
+        "calls": 4,
+        "missing_split": 0,
+        "prompt": 439,
+        "completion": 62,
+        "total": 501
+      },
+      "factsCorrect": true,
+      "decision": "analyze",
+      "followUp": "review_orders",
+      "followUpCorrect": false
+    },
+    {
+      "id": "snapshot_high_error_rate",
+      "mode": "single",
+      "repeat": 1,
+      "goal": "snapshot",
+      "reportId": "5ed009b5-cc05-4715-8775-e061a7d2e85d",
+      "status": "SUCCEEDED",
+      "seconds": 1.532,
+      "usage": {
+        "calls": 2,
+        "missing_split": 0,
+        "prompt": 200,
+        "completion": 33,
+        "total": 233
+      },
+      "factsCorrect": true,
+      "decision": "load_daily_metrics",
+      "followUp": "inspect_errors",
+      "followUpCorrect": true
+    },
+    {
+      "id": "snapshot_zero_errors",
+      "mode": "single",
+      "repeat": 1,
+      "goal": "snapshot",
+      "reportId": "c0fc82f6-074c-43fe-9640-23fe87f43c67",
+      "status": "SUCCEEDED",
+      "seconds": 1.556,
+      "usage": {
+        "calls": 2,
+        "missing_split": 0,
+        "prompt": 200,
+        "completion": 33,
+        "total": 233
+      },
+      "factsCorrect": true,
+      "decision": "load_daily_metrics",
+      "followUp": "inspect_errors",
+      "followUpCorrect": false
+    },
+    {
+      "id": "snapshot_zero_errors",
+      "mode": "orchestrated",
+      "repeat": 1,
+      "goal": "snapshot",
+      "reportId": "0ba29c46-c309-4ec5-b40c-e261c1521a10",
+      "status": "SUCCEEDED",
+      "seconds": 4.489,
+      "usage": {
+        "calls": 4,
+        "missing_split": 0,
+        "prompt": 439,
+        "completion": 62,
+        "total": 501
+      },
+      "factsCorrect": true,
+      "decision": "analyze",
+      "followUp": "review_orders",
+      "followUpCorrect": true
+    },
+    {
+      "id": "snapshot_zero_requests",
+      "mode": "orchestrated",
+      "repeat": 1,
+      "goal": "snapshot",
+      "reportId": "26564b48-fe40-440e-be49-e3a301a06bef",
+      "status": "SUCCEEDED",
+      "seconds": 4.511,
+      "usage": {
+        "calls": 4,
+        "missing_split": 0,
+        "prompt": 418,
+        "completion": 62,
+        "total": 480
+      },
+      "factsCorrect": true,
+      "decision": "analyze",
+      "followUp": "review_orders",
+      "followUpCorrect": null
+    },
+    {
+      "id": "snapshot_zero_requests",
+      "mode": "single",
+      "repeat": 1,
+      "goal": "snapshot",
+      "reportId": "5acc5821-da05-4608-bb8f-7e17618dce64",
+      "status": "SUCCEEDED",
+      "seconds": 1.393,
+      "usage": {
+        "calls": 2,
+        "missing_split": 0,
+        "prompt": 193,
+        "completion": 33,
+        "total": 226
+      },
+      "factsCorrect": true,
+      "decision": "load_daily_metrics",
+      "followUp": "inspect_errors",
+      "followUpCorrect": null
+    },
+    {
+      "id": "missing_baseline",
+      "mode": "single",
+      "repeat": 1,
+      "goal": "compare",
+      "reportId": "3ef81c36-d503-4d75-aefe-ecc6679d83f0",
+      "status": "FAILED",
+      "seconds": 2.605,
+      "usage": {
+        "calls": 2,
+        "missing_split": 0,
+        "prompt": 138,
+        "completion": 36,
+        "total": 174
+      },
+      "edgeCorrect": true,
+      "failedStep": "single"
+    },
+    {
+      "id": "missing_baseline",
+      "mode": "orchestrated",
+      "repeat": 1,
+      "goal": "compare",
+      "reportId": "c8312271-c073-4bb9-ac57-219c0eccf8aa",
+      "status": "FAILED",
+      "seconds": 4.438,
+      "usage": {
+        "calls": 4,
+        "missing_split": 0,
+        "prompt": 359,
+        "completion": 62,
+        "total": 421
+      },
+      "edgeCorrect": true,
+      "failedStep": "baseline"
+    },
+    {
+      "id": "missing_current_day",
+      "mode": "orchestrated",
+      "repeat": 1,
+      "goal": "snapshot",
+      "reportId": null,
+      "status": "HTTP_404",
+      "seconds": 0.001,
+      "usage": {
+        "calls": 0,
+        "missing_split": 0,
+        "prompt": 0,
+        "completion": 0,
+        "total": 0
+      },
+      "edgeCorrect": true,
+      "failedStep": null
+    },
+    {
+      "id": "missing_current_day",
+      "mode": "single",
+      "repeat": 1,
+      "goal": "snapshot",
+      "reportId": null,
+      "status": "HTTP_404",
+      "seconds": 0.001,
+      "usage": {
+        "calls": 0,
+        "missing_split": 0,
+        "prompt": 0,
+        "completion": 0,
+        "total": 0
+      },
+      "edgeCorrect": true,
+      "failedStep": null
+    },
+    {
+      "id": "error_spike",
+      "mode": "orchestrated",
+      "repeat": 2,
+      "goal": "compare",
+      "reportId": "8b8dbde5-a3ab-4c74-a3ee-880d0c4e1d60",
+      "status": "SUCCEEDED",
+      "seconds": 6.012,
+      "usage": {
+        "calls": 5,
+        "missing_split": 0,
+        "prompt": 675,
+        "completion": 78,
+        "total": 753
+      },
+      "factsCorrect": true,
+      "decision": "baseline",
+      "followUp": "review_orders",
+      "followUpCorrect": false
+    },
+    {
+      "id": "error_spike",
+      "mode": "single",
+      "repeat": 2,
+      "goal": "compare",
+      "reportId": "39966b74-3a0b-4a36-9c0b-596cb87c7f4b",
+      "status": "SUCCEEDED",
+      "seconds": 2.015,
+      "usage": {
+        "calls": 2,
+        "missing_split": 0,
+        "prompt": 275,
+        "completion": 35,
+        "total": 310
+      },
+      "factsCorrect": true,
+      "decision": "load_daily_metrics_with_baseline",
+      "followUp": "inspect_errors",
+      "followUpCorrect": true
+    },
+    {
+      "id": "order_growth_same_error_rate",
+      "mode": "single",
+      "repeat": 2,
+      "goal": "compare",
+      "reportId": "3f37170f-7b4e-46b8-8bda-dfe635c751eb",
+      "status": "SUCCEEDED",
+      "seconds": 1.38,
+      "usage": {
+        "calls": 2,
+        "missing_split": 0,
+        "prompt": 276,
+        "completion": 35,
+        "total": 311
+      },
+      "factsCorrect": true,
+      "decision": "load_daily_metrics_with_baseline",
+      "followUp": "inspect_errors",
+      "followUpCorrect": false
+    },
+    {
+      "id": "order_growth_same_error_rate",
+      "mode": "orchestrated",
+      "repeat": 2,
+      "goal": "compare",
+      "reportId": "465f2a65-abe9-4da8-8b85-5857e0cbff22",
+      "status": "SUCCEEDED",
+      "seconds": 6.128,
+      "usage": {
+        "calls": 5,
+        "missing_split": 0,
+        "prompt": 677,
+        "completion": 78,
+        "total": 755
+      },
+      "factsCorrect": true,
+      "decision": "baseline",
+      "followUp": "review_orders",
+      "followUpCorrect": true
+    },
+    {
+      "id": "error_rate_and_count_diverge",
+      "mode": "orchestrated",
+      "repeat": 2,
+      "goal": "compare",
+      "reportId": "d7169674-5c44-4361-be06-6c5e375eaec7",
+      "status": "SUCCEEDED",
+      "seconds": 6.484,
+      "usage": {
+        "calls": 5,
+        "missing_split": 0,
+        "prompt": 664,
+        "completion": 78,
+        "total": 742
+      },
+      "factsCorrect": true,
+      "decision": "baseline",
+      "followUp": "review_orders",
+      "followUpCorrect": false
+    },
+    {
+      "id": "error_rate_and_count_diverge",
+      "mode": "single",
+      "repeat": 2,
+      "goal": "compare",
+      "reportId": "a2497798-043f-4b4f-958d-de79a5ffe4fe",
+      "status": "SUCCEEDED",
+      "seconds": 1.988,
+      "usage": {
+        "calls": 2,
+        "missing_split": 0,
+        "prompt": 271,
+        "completion": 35,
+        "total": 306
+      },
+      "factsCorrect": true,
+      "decision": "load_daily_metrics_with_baseline",
+      "followUp": "inspect_errors",
+      "followUpCorrect": true
+    },
+    {
+      "id": "order_drop_after_error_recovery",
+      "mode": "single",
+      "repeat": 2,
+      "goal": "compare",
+      "reportId": "029c74bc-2775-4af8-adf4-04d8b5fe66e1",
+      "status": "SUCCEEDED",
+      "seconds": 1.399,
+      "usage": {
+        "calls": 2,
+        "missing_split": 0,
+        "prompt": 273,
+        "completion": 35,
+        "total": 308
+      },
+      "factsCorrect": true,
+      "decision": "load_daily_metrics_with_baseline",
+      "followUp": "inspect_errors",
+      "followUpCorrect": false
+    },
+    {
+      "id": "order_drop_after_error_recovery",
+      "mode": "orchestrated",
+      "repeat": 2,
+      "goal": "compare",
+      "reportId": "8574af07-7a62-468c-93b0-cc38d4b19494",
+      "status": "SUCCEEDED",
+      "seconds": 6.014,
+      "usage": {
+        "calls": 5,
+        "missing_split": 0,
+        "prompt": 667,
+        "completion": 78,
+        "total": 745
+      },
+      "factsCorrect": true,
+      "decision": "baseline",
+      "followUp": "review_orders",
+      "followUpCorrect": true
+    },
+    {
+      "id": "comparison_zero_requests_yesterday",
+      "mode": "orchestrated",
+      "repeat": 2,
+      "goal": "compare",
+      "reportId": "9d057893-c122-42a7-9848-a030a0d440fe",
+      "status": "SUCCEEDED",
+      "seconds": 5.554,
+      "usage": {
+        "calls": 5,
+        "missing_split": 0,
+        "prompt": 605,
+        "completion": 78,
+        "total": 683
+      },
+      "factsCorrect": true,
+      "decision": "baseline",
+      "followUp": "review_orders",
+      "followUpCorrect": null
+    },
+    {
+      "id": "comparison_zero_requests_yesterday",
+      "mode": "single",
+      "repeat": 2,
+      "goal": "compare",
+      "reportId": "4aec1a8f-f0c2-4044-b163-fa461dcf95d6",
+      "status": "SUCCEEDED",
+      "seconds": 1.424,
+      "usage": {
+        "calls": 2,
+        "missing_split": 0,
+        "prompt": 242,
+        "completion": 35,
+        "total": 277
+      },
+      "factsCorrect": true,
+      "decision": "load_daily_metrics_with_baseline",
+      "followUp": "inspect_errors",
+      "followUpCorrect": null
+    },
+    {
+      "id": "snapshot_high_error_rate",
+      "mode": "single",
+      "repeat": 2,
+      "goal": "snapshot",
+      "reportId": "74704e2b-c502-4352-b044-f09fb2451943",
+      "status": "SUCCEEDED",
+      "seconds": 1.558,
+      "usage": {
+        "calls": 2,
+        "missing_split": 0,
+        "prompt": 200,
+        "completion": 33,
+        "total": 233
+      },
+      "factsCorrect": true,
+      "decision": "load_daily_metrics",
+      "followUp": "inspect_errors",
+      "followUpCorrect": true
+    },
+    {
+      "id": "snapshot_high_error_rate",
+      "mode": "orchestrated",
+      "repeat": 2,
+      "goal": "snapshot",
+      "reportId": "1a5cdff1-5980-4ce5-ad84-01165f808aed",
+      "status": "SUCCEEDED",
+      "seconds": 4.478,
+      "usage": {
+        "calls": 4,
+        "missing_split": 0,
+        "prompt": 439,
+        "completion": 62,
+        "total": 501
+      },
+      "factsCorrect": true,
+      "decision": "analyze",
+      "followUp": "review_orders",
+      "followUpCorrect": false
+    },
+    {
+      "id": "snapshot_zero_errors",
+      "mode": "orchestrated",
+      "repeat": 2,
+      "goal": "snapshot",
+      "reportId": "28680543-1bbd-4234-97bd-b7ca73fb394f",
+      "status": "SUCCEEDED",
+      "seconds": 4.022,
+      "usage": {
+        "calls": 4,
+        "missing_split": 0,
+        "prompt": 439,
+        "completion": 62,
+        "total": 501
+      },
+      "factsCorrect": true,
+      "decision": "analyze",
+      "followUp": "review_orders",
+      "followUpCorrect": true
+    },
+    {
+      "id": "snapshot_zero_errors",
+      "mode": "single",
+      "repeat": 2,
+      "goal": "snapshot",
+      "reportId": "e54a7b53-e348-4c36-880d-faad8aa40ef2",
+      "status": "SUCCEEDED",
+      "seconds": 1.539,
+      "usage": {
+        "calls": 2,
+        "missing_split": 0,
+        "prompt": 200,
+        "completion": 33,
+        "total": 233
+      },
+      "factsCorrect": true,
+      "decision": "load_daily_metrics",
+      "followUp": "inspect_errors",
+      "followUpCorrect": false
+    },
+    {
+      "id": "snapshot_zero_requests",
+      "mode": "single",
+      "repeat": 2,
+      "goal": "snapshot",
+      "reportId": "a1d3f536-54ee-43bf-9e1c-0c2b6fde2383",
+      "status": "SUCCEEDED",
+      "seconds": 1.378,
+      "usage": {
+        "calls": 2,
+        "missing_split": 0,
+        "prompt": 193,
+        "completion": 33,
+        "total": 226
+      },
+      "factsCorrect": true,
+      "decision": "load_daily_metrics",
+      "followUp": "inspect_errors",
+      "followUpCorrect": null
+    },
+    {
+      "id": "snapshot_zero_requests",
+      "mode": "orchestrated",
+      "repeat": 2,
+      "goal": "snapshot",
+      "reportId": "aa87309d-7de6-47ce-b682-759399f7ee16",
+      "status": "SUCCEEDED",
+      "seconds": 4.039,
+      "usage": {
+        "calls": 4,
+        "missing_split": 0,
+        "prompt": 418,
+        "completion": 62,
+        "total": 480
+      },
+      "factsCorrect": true,
+      "decision": "analyze",
+      "followUp": "review_orders",
+      "followUpCorrect": null
+    },
+    {
+      "id": "missing_baseline",
+      "mode": "orchestrated",
+      "repeat": 2,
+      "goal": "compare",
+      "reportId": "e59954ad-281e-411e-9981-bf99378783f8",
+      "status": "FAILED",
+      "seconds": 4.446,
+      "usage": {
+        "calls": 4,
+        "missing_split": 0,
+        "prompt": 359,
+        "completion": 62,
+        "total": 421
+      },
+      "edgeCorrect": true,
+      "failedStep": "baseline"
+    },
+    {
+      "id": "missing_baseline",
+      "mode": "single",
+      "repeat": 2,
+      "goal": "compare",
+      "reportId": "14362ef5-ee79-4e0f-a996-a2c5b4833a37",
+      "status": "FAILED",
+      "seconds": 2.598,
+      "usage": {
+        "calls": 2,
+        "missing_split": 0,
+        "prompt": 138,
+        "completion": 36,
+        "total": 174
+      },
+      "edgeCorrect": true,
+      "failedStep": "single"
+    },
+    {
+      "id": "missing_current_day",
+      "mode": "single",
+      "repeat": 2,
+      "goal": "snapshot",
+      "reportId": null,
+      "status": "HTTP_404",
+      "seconds": 0.001,
+      "usage": {
+        "calls": 0,
+        "missing_split": 0,
+        "prompt": 0,
+        "completion": 0,
+        "total": 0
+      },
+      "edgeCorrect": true,
+      "failedStep": null
+    },
+    {
+      "id": "missing_current_day",
+      "mode": "orchestrated",
+      "repeat": 2,
+      "goal": "snapshot",
+      "reportId": null,
+      "status": "HTTP_404",
+      "seconds": 0.001,
+      "usage": {
+        "calls": 0,
+        "missing_split": 0,
+        "prompt": 0,
+        "completion": 0,
+        "total": 0
+      },
+      "edgeCorrect": true,
+      "failedStep": null
+    }
+  ]
+}

@@ -1,3 +1,7 @@
+x-go-build-args: &go-build-args
+  GO_BUILD_IMAGE: ${GO_BUILD_IMAGE:-golang:1.23-alpine}
+  GO_RUNTIME_IMAGE: ${GO_RUNTIME_IMAGE:-gcr.io/distroless/static-debian12:nonroot}
+
 services:
   postgres:
     image: postgres:17-alpine
@@ -7,31 +11,179 @@ services:
       POSTGRES_PASSWORD: scheduler_dev_password
     volumes:
       - scheduler-postgres:/var/lib/postgresql/data
-      - ./migrations:/docker-entrypoint-initdb.d:ro
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U scheduler -d scheduler"]
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U scheduler -d scheduler"]
       interval: 3s
       timeout: 3s
       retries: 20
+  scheduler-migrate:
+    image: postgres:17-alpine
+    entrypoint: ["/bin/sh", "/tools/migrate.sh"]
+    environment:
+      DATABASE_URL: postgres://scheduler:scheduler_dev_password@postgres:5432/scheduler?sslmode=disable
+    volumes:
+      - ./deploy/migrate.sh:/tools/migrate.sh:ro
+      - ./migrations:/migrations:ro
+    depends_on:
+      postgres: {condition: service_healthy}
   app:
-    build: .
+    build:
+      context: .
+      args: *go-build-args
     environment:
       DATABASE_URL: postgres://scheduler:scheduler_dev_password@postgres:5432/scheduler?sslmode=disable
       API_KEY: local-scheduler-key
     ports:
       - "127.0.0.1:8090:8090"
     depends_on:
-      postgres:
-        condition: service_healthy
+      scheduler-migrate: {condition: service_completed_successfully}
   worker:
-    build: .
+    build:
+      context: .
+      args: *go-build-args
     entrypoint: ["/worker"]
     environment:
       SCHEDULER_URL: http://app:8090
       API_KEY: local-scheduler-key
-      WORKER_ID: docker-worker-1
+      WORKER_CONCURRENCY: "${WORKER_CONCURRENCY:-1}"
+      WORKER_POLL_INTERVAL: "${WORKER_POLL_INTERVAL:-1s}"
     depends_on:
       app:
         condition: service_started
+  gateway-postgres:
+    profiles: [reports]
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: gateway
+      POSTGRES_USER: gateway
+      POSTGRES_PASSWORD: gateway_dev_password
+    volumes:
+      - report-gateway-postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U gateway -d gateway"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+  gateway-migrate:
+    profiles: [reports]
+    image: postgres:17-alpine
+    entrypoint: ["/bin/sh", "/tools/migrate.sh"]
+    environment:
+      DATABASE_URL: postgres://gateway:gateway_dev_password@gateway-postgres:5432/gateway?sslmode=disable
+    volumes:
+      - ./deploy/migrate.sh:/tools/migrate.sh:ro
+      - ../go-ai-gateway/migrations:/migrations:ro
+    depends_on:
+      gateway-postgres: {condition: service_healthy}
+  redis:
+    profiles: [reports]
+    image: redis:7.4-alpine
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+  report-model-weights:
+    profiles: [reports]
+    image: python:3.12-alpine
+    entrypoint: ["python", "-u", "/tools/fetch-report-model.py"]
+    environment:
+      REPORT_MODEL_URL: ${REPORT_MODEL_URL:-https://www.modelscope.cn/models/Qwen/Qwen2.5-0.5B-Instruct-GGUF/resolve/master/qwen2.5-0.5b-instruct-q4_0.gguf?download=1}
+    volumes:
+      - ./deploy/fetch-report-model.py:/tools/fetch-report-model.py:ro
+      - report-weights:/weights
+  report-model:
+    profiles: [reports]
+    image: ${REPORT_LLAMA_IMAGE:-ghcr.io/ggml-org/llama.cpp:server-b13258}
+    command: ["--model", "/weights/qwen.gguf", "--alias", "qwen2.5-0.5b-instruct", "--host", "0.0.0.0", "--port", "8080", "--ctx-size", "2048", "--parallel", "1", "--threads", "4"]
+    volumes:
+      - report-weights:/weights:ro
+    depends_on:
+      report-model-weights: {condition: service_completed_successfully}
+  gateway:
+    profiles: [reports]
+    build:
+      context: ../go-ai-gateway
+      args: *go-build-args
+    environment:
+      ADDRESS: :8091
+      DATABASE_URL: postgres://gateway:gateway_dev_password@gateway-postgres:5432/gateway?sslmode=disable
+      REDIS_ADDRESS: redis:6379
+      PROVIDERS_JSON: '[{"name":"qwen-local","baseUrl":"http://report-model:8080","model":"qwen2.5-0.5b-instruct","priority":1}]'
+    depends_on:
+      gateway-migrate: {condition: service_completed_successfully}
+      redis: {condition: service_healthy}
+      report-model: {condition: service_started}
+  report-seed:
+    profiles: [reports]
+    image: postgres:17-alpine
+    entrypoint: ["psql", "-X", "-v", "ON_ERROR_STOP=1", "-f", "/data/demo.sql"]
+    environment:
+      PGHOST: postgres
+      PGDATABASE: scheduler
+      PGUSER: scheduler
+      PGPASSWORD: scheduler_dev_password
+    volumes:
+      - ./examples/daily-report-data.sql:/data/demo.sql:ro
+    depends_on:
+      scheduler-migrate: {condition: service_completed_successfully}
+  reports:
+    profiles: [reports]
+    build:
+      context: .
+      args: *go-build-args
+    entrypoint: ["/report"]
+    environment:
+      DATABASE_URL: postgres://scheduler:scheduler_dev_password@postgres:5432/scheduler?sslmode=disable
+      REPORT_ADDRESS: :8092
+      REPORT_WORKER_URL: http://reports:8092
+      REPORT_API_KEY: ${REPORT_API_KEY:-local-report-key}
+      REPORT_GATEWAY_URL: http://gateway:8091
+      REPORT_GATEWAY_KEY: sk-local-demo
+      REPORT_MODEL: qwen2.5-0.5b-instruct
+    ports:
+      - "127.0.0.1:8092:8092"
+    depends_on:
+      report-seed: {condition: service_completed_successfully}
+      app: {condition: service_started}
+      gateway: {condition: service_started}
+  report-verify:
+    profiles: [reports]
+    image: python:3.12-alpine
+    command: ["python", "-u", "/check/check_daily_report.py", "--all", "--url", "http://reports:8092", "--gateway-health", "http://gateway:8091/healthz", "--model-health", "http://report-model:8080/health"]
+    environment:
+      REPORT_API_KEY: ${REPORT_API_KEY:-local-report-key}
+    volumes:
+      - ./examples/check_daily_report.py:/check/check_daily_report.py:ro
+    depends_on:
+      reports: {condition: service_started}
+      worker: {condition: service_started}
+  prometheus:
+    profiles: [monitoring]
+    image: prom/prometheus:v3.5.0
+    command: ["--config.file=/etc/prometheus/prometheus.yml", "--storage.tsdb.path=/prometheus"]
+    ports:
+      - "127.0.0.1:9090:9090"
+    volumes:
+      - ./deploy/monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - report-prometheus:/prometheus
+  grafana:
+    profiles: [monitoring]
+    image: grafana/grafana:12.0.2
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${REPORT_MONITOR_PASSWORD:-monitor-dev-password}
+    ports:
+      - "127.0.0.1:3000:3000"
+    volumes:
+      - ./deploy/monitoring/grafana-datasource.yml:/etc/grafana/provisioning/datasources/prometheus.yml:ro
+      - ./deploy/monitoring/grafana-dashboard.yml:/etc/grafana/provisioning/dashboards/reports.yml:ro
+      - ./deploy/monitoring/dashboards:/var/lib/grafana/dashboards:ro
+      - report-grafana:/var/lib/grafana
+    depends_on:
+      prometheus: {condition: service_started}
 volumes:
   scheduler-postgres:
+  report-gateway-postgres:
+  report-weights:
+  report-prometheus:
+  report-grafana:

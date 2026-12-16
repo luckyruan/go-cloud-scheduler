@@ -12,7 +12,9 @@ import (
 	"net/url"
 	"os"
 	"os/signal"
+	"strconv"
 	"strings"
+	"sync"
 	"syscall"
 	"time"
 
@@ -25,6 +27,8 @@ type worker struct {
 	id                string
 	client            *http.Client
 	jobClient         *http.Client
+	concurrency       int
+	pollInterval      time.Duration
 	heartbeatInterval time.Duration
 }
 
@@ -35,49 +39,104 @@ type httpJob struct {
 	Body    any               `json:"body"`
 }
 
+const claimBatchSize = 8
+
 func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
-	w := &worker{
-		baseURL:   strings.TrimRight(env("SCHEDULER_URL", "http://localhost:8090"), "/"),
-		apiKey:    env("API_KEY", "local-scheduler-key"),
-		id:        env("WORKER_ID", hostname()),
-		client:    &http.Client{Timeout: 35 * time.Second},
-		jobClient: &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }},
+	concurrency, err := strconv.Atoi(env("WORKER_CONCURRENCY", "1"))
+	if err != nil || concurrency < 1 || concurrency > 256 {
+		slog.Error("WORKER_CONCURRENCY must be between 1 and 256")
+		os.Exit(2)
 	}
-	slog.Info("worker started", "workerId", w.id, "scheduler", w.baseURL)
+	pollInterval, err := time.ParseDuration(env("WORKER_POLL_INTERVAL", "1s"))
+	if err != nil || pollInterval < 10*time.Millisecond || pollInterval > time.Minute {
+		slog.Error("WORKER_POLL_INTERVAL must be between 10ms and 1m")
+		os.Exit(2)
+	}
+	transport := http.DefaultTransport.(*http.Transport).Clone()
+	transport.MaxIdleConns = max(100, 2*concurrency)
+	transport.MaxIdleConnsPerHost = max(2, concurrency)
+	defer transport.CloseIdleConnections()
+	w := &worker{
+		baseURL:      strings.TrimRight(env("SCHEDULER_URL", "http://localhost:8090"), "/"),
+		apiKey:       env("API_KEY", "local-scheduler-key"),
+		id:           env("WORKER_ID", hostname()),
+		concurrency:  concurrency,
+		pollInterval: pollInterval,
+		client:       &http.Client{Timeout: 35 * time.Second, Transport: transport},
+		jobClient:    &http.Client{Transport: transport, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }},
+	}
+	slog.Info("worker started", "workerId", w.id, "scheduler", w.baseURL, "concurrency", concurrency)
 	w.run(ctx)
 }
 
 func (w *worker) run(ctx context.Context) {
+	var running sync.WaitGroup
+	running.Add(1)
+	go func() {
+		defer running.Done()
+		w.reportLiveness(ctx)
+	}()
+	defer running.Wait()
+
+	slots := make(chan struct{}, w.concurrency)
+	for ctx.Err() == nil {
+		select {
+		case <-ctx.Done():
+			return
+		case slots <- struct{}{}:
+		}
+		// Only this loop fills slots, so concurrent completions can only increase the available space.
+		limit := min(claimBatchSize, cap(slots)-len(slots)+1)
+		executions, err := w.claim(ctx, limit)
+		if err == nil && len(executions) != 0 {
+			for i := 1; i < len(executions); i++ {
+				slots <- struct{}{}
+			}
+			for i := range executions {
+				running.Add(1)
+				go func(execution *domain.Execution) {
+					defer running.Done()
+					defer func() { <-slots }()
+					w.execute(ctx, execution)
+				}(&executions[i])
+			}
+			continue
+		}
+		<-slots
+		if err != nil && ctx.Err() == nil {
+			slog.Warn("claim failed", "error", err)
+		}
+		delay := time.NewTimer(w.pollInterval)
+		select {
+		case <-ctx.Done():
+			delay.Stop()
+			return
+		case <-delay.C:
+		}
+	}
+}
+
+func (w *worker) reportLiveness(ctx context.Context) {
 	heartbeat := time.NewTicker(10 * time.Second)
-	poll := time.NewTicker(time.Second)
 	defer heartbeat.Stop()
-	defer poll.Stop()
-	_ = w.heartbeat(ctx)
 	for {
+		if err := w.heartbeat(ctx); err != nil && ctx.Err() == nil {
+			slog.Warn("worker heartbeat failed", "error", err)
+		}
 		select {
 		case <-ctx.Done():
 			return
 		case <-heartbeat.C:
-			if err := w.heartbeat(ctx); err != nil {
-				slog.Warn("worker heartbeat failed", "error", err)
-			}
-		case <-poll.C:
-			execution, err := w.claim(ctx)
-			if err != nil {
-				slog.Warn("claim failed", "error", err)
-				continue
-			}
-			if execution != nil {
-				w.execute(ctx, execution)
-			}
 		}
 	}
 }
 
 func (w *worker) heartbeat(ctx context.Context) error {
-	body := domain.WorkerHeartbeat{WorkerID: w.id, Capacity: 1, Labels: map[string]string{"executor": "http"}}
+	ctx, cancel := context.WithTimeout(ctx, 2*time.Second)
+	defer cancel()
+	body := domain.WorkerHeartbeat{WorkerID: w.id, Capacity: w.concurrency, Labels: map[string]string{"executor": "http"}}
 	err := w.jsonRequest(ctx, http.MethodPost, "/api/v1/workers/heartbeat", body, nil)
 	if errors.Is(err, errNoContent) {
 		return nil
@@ -85,13 +144,35 @@ func (w *worker) heartbeat(ctx context.Context) error {
 	return err
 }
 
-func (w *worker) claim(ctx context.Context) (*domain.Execution, error) {
-	var execution domain.Execution
-	err := w.jsonRequest(ctx, http.MethodPost, "/api/v1/executions/claim?workerId="+url.QueryEscape(w.id), nil, &execution)
+func (w *worker) claim(ctx context.Context, limit int) ([]domain.Execution, error) {
+	path := "/api/v1/executions/claim?workerId=" + url.QueryEscape(w.id)
+	if limit > 1 {
+		path += "&limit=" + strconv.Itoa(limit)
+	}
+	var response json.RawMessage
+	err := w.jsonRequest(ctx, http.MethodPost, path, nil, &response)
 	if errors.Is(err, errNoContent) {
 		return nil, nil
 	}
-	return &execution, err
+	if err != nil {
+		return nil, err
+	}
+	if len(response) != 0 && response[0] == '[' {
+		var executions []domain.Execution
+		if err := json.Unmarshal(response, &executions); err != nil {
+			return nil, err
+		}
+		if len(executions) > limit {
+			return nil, errors.New("scheduler returned more executions than requested")
+		}
+		return executions, nil
+	}
+	// An older server ignores limit and returns a single execution.
+	var execution domain.Execution
+	if err := json.Unmarshal(response, &execution); err != nil {
+		return nil, err
+	}
+	return []domain.Execution{execution}, nil
 }
 
 func (w *worker) execute(parent context.Context, execution *domain.Execution) {
@@ -132,6 +213,7 @@ func (w *worker) execute(parent context.Context, execution *domain.Execution) {
 	// Retries keep the execution ID; downstream handlers must implement deduplication.
 	req.Header.Set("Idempotency-Key", execution.ID)
 	req.Header.Set("X-Scheduler-Execution-ID", execution.ID)
+	req.Header.Set("X-Scheduler-Attempt", strconv.Itoa(execution.Attempt))
 	if job.Body != nil && req.Header.Get("Content-Type") == "" {
 		req.Header.Set("Content-Type", "application/json")
 	}
@@ -181,9 +263,6 @@ func (w *worker) renew(ctx context.Context, execution *domain.Execution, cancelJ
 			callCtx, cancel := context.WithTimeout(ctx, 2*time.Second)
 			err := w.jsonRequest(callCtx, http.MethodPost, "/api/v1/executions/"+execution.ID+"/heartbeat",
 				map[string]string{"workerId": w.id, "claimToken": execution.ClaimToken}, nil)
-			if err == nil || errors.Is(err, errNoContent) {
-				_ = w.heartbeat(callCtx)
-			}
 			cancel()
 			if err != nil && !errors.Is(err, errNoContent) && ctx.Err() == nil {
 				slog.Warn("execution renewal failed; canceling local HTTP work", "executionId", execution.ID, "error", err)

@@ -7,6 +7,7 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
+	"strconv"
 	"strings"
 	"time"
 
@@ -22,6 +23,7 @@ type Server struct {
 	apiKey       string
 	claimTimeout time.Duration
 	claimed      prometheus.Counter
+	retried      prometheus.Counter
 	completed    *prometheus.CounterVec
 	registry     *prometheus.Registry
 }
@@ -29,9 +31,10 @@ type Server struct {
 func New(database *store.Postgres, apiKey string, claimTimeout time.Duration) *Server {
 	s := &Server{store: database, apiKey: apiKey, claimTimeout: claimTimeout,
 		claimed:   prometheus.NewCounter(prometheus.CounterOpts{Name: "scheduler_executions_claimed_total", Help: "Claimed executions"}),
+		retried:   prometheus.NewCounter(prometheus.CounterOpts{Name: "scheduler_execution_retries_total", Help: "Claimed attempts after the first, including lease takeovers."}),
 		completed: prometheus.NewCounterVec(prometheus.CounterOpts{Name: "scheduler_executions_completed_total", Help: "Completed executions"}, []string{"result"})}
 	s.registry = prometheus.NewRegistry()
-	s.registry.MustRegister(s.claimed, s.completed)
+	s.registry.MustRegister(s.claimed, s.retried, s.completed, newQueueCollector(database, claimTimeout))
 	return s
 }
 
@@ -44,6 +47,8 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/v1/tasks/{id}/trigger", s.auth(s.trigger))
 	mux.HandleFunc("POST /api/v1/workers/heartbeat", s.auth(s.workerHeartbeat))
 	mux.HandleFunc("POST /api/v1/executions/claim", s.auth(s.claim))
+	mux.HandleFunc("PUT /api/v1/executions/{id}", s.auth(s.submitExecution))
+	mux.HandleFunc("GET /api/v1/executions/{id}", s.auth(s.executionStatus))
 	mux.HandleFunc("POST /api/v1/executions/{id}/heartbeat", s.auth(s.executionHeartbeat))
 	mux.HandleFunc("POST /api/v1/executions/{id}/complete", s.auth(s.complete))
 	return requestLog(mux)
@@ -115,17 +120,35 @@ func (s *Server) claim(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, 400, map[string]string{"error": "workerId is required"})
 		return
 	}
-	e, err := s.store.Claim(r.Context(), worker, time.Now().Add(-s.claimTimeout))
+	limit := 1
+	if value := r.URL.Query().Get("limit"); value != "" {
+		n, err := strconv.Atoi(value)
+		if err != nil || n < 1 || n > store.MaxClaimBatch {
+			writeJSON(w, 400, map[string]string{"error": "limit must be between 1 and 32"})
+			return
+		}
+		limit = n
+	}
+	executions, err := s.store.ClaimBatch(r.Context(), worker, time.Now().Add(-s.claimTimeout), limit)
 	if err != nil {
 		serverError(w, err)
 		return
 	}
-	if e == nil {
+	if len(executions) == 0 {
 		w.WriteHeader(204)
 		return
 	}
-	s.claimed.Inc()
-	writeJSON(w, 200, e)
+	s.claimed.Add(float64(len(executions)))
+	for _, execution := range executions {
+		if execution.Attempt > 1 {
+			s.retried.Inc()
+		}
+	}
+	if limit == 1 {
+		writeJSON(w, 200, executions[0])
+		return
+	}
+	writeJSON(w, 200, executions)
 }
 func (s *Server) executionHeartbeat(w http.ResponseWriter, r *http.Request) {
 	var b struct {
